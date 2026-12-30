@@ -12,6 +12,18 @@ import "./css/personalStats.css";
 
 
 import initSqlJs from "sql.js";
+import {
+  addAttempt,
+  createSet,
+  getAttempts,
+  getPuzzles,
+  getRating,
+  getSets,
+  initStore,
+  refreshStore,
+  removeSet,
+  saveSet
+} from "./store.js";
 
 const CHESS_THEMES = {
   tactics: {
@@ -369,6 +381,7 @@ let puzzleSets = [];
 let puzzles = [];
 let tookHint = 0;
 let currentSetId = "";
+let isLoadingSet = false;
 let db;
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -534,14 +547,11 @@ dashboardScreen.innerHTML = `
   <div>
     <h1 class="dashboard-title">Chess Ԁecker</h1>
     <p class="dashboard-subtitle">
-      Master chess patterns faster with focused puzzle training and structured repetition. All progress is stored locally. If you clear browser data/site storage your progress will be permanently lost.
+      Master chess patterns faster with focused puzzle training and structured repetition. Your progress is saved to your account's database, so you can pick up on any device.
     </p>
     <p class="dashboard-note">  </p>
   </div>
 
-  <form method="post" action="/logout">
-    <button type="submit" class="logout-btn">Log out</button>
-  </form>
   
   <div id="modalRoot"></div>
 </div>
@@ -578,7 +588,20 @@ const pauseSkipped = document.getElementById("pauseSkipped");
 
 
 async function startPuzzleSet(setID) {
+  if (isLoadingSet) return;
+  isLoadingSet = true;
   console.log("Loading Puzzle Set: " + setID);
+
+  let setPuzzles;
+  try {
+      setPuzzles = await getPuzzles(setID);
+  } catch (error) {
+      console.error(error);
+      alert("Couldn't load this set. Check your connection and try again.");
+      return;
+  } finally {
+      isLoadingSet = false;
+  }
   currentSetId = setID;
 
   await activateScreen(puzzleScreen);
@@ -596,7 +619,7 @@ async function startPuzzleSet(setID) {
   tookHint = 0;
 
 
-  const puzzleSets_complete = JSON.parse(localStorage.getItem("puzzleSets")) || [];
+  const puzzleSets_complete = getSets();
   const row = puzzleSets_complete.find(r => r.SetId === currentSetId);
 
   if (row.isPaused) {
@@ -612,9 +635,9 @@ async function startPuzzleSet(setID) {
       }
   }
   row.isPaused = 1;
-  localStorage.setItem("puzzleSets", JSON.stringify(puzzleSets_complete));
+  saveSet(row);
 
-  puzzles = await loadPuzzles(setID);
+  puzzles = setPuzzles;
 
   updateTimerDisplay();
   renderPuzzleTracker();
@@ -1091,18 +1114,6 @@ async function createPuzzleSet() {
   puzzles.sort((a, b) => Number(a.Rating) - Number(b.Rating));
 
   // -------------------------
-  // Store puzzle data
-  // -------------------------
-
-  const storageKey = `puzzles_${name}`;
-
-  localStorage.setItem(
-      storageKey,
-      JSON.stringify(puzzles)
-  );
-
-
-  // -------------------------
   // Calculate metadata
   // -------------------------
 
@@ -1132,36 +1143,10 @@ async function createPuzzleSet() {
   };
 
   // -------------------------
-  // Update puzzleSets
+  // Save set
   // -------------------------
-  let puzzleSets = [];
-  console.log(localStorage.getItem('puzzleSets'));
-  if (localStorage.getItem('puzzleSets') != 'undefined' && localStorage.getItem('puzzleSets') != null) {
-      puzzleSets =
-          JSON.parse(localStorage.getItem("puzzleSets"));
-  }
-  console.log(puzzleSets);
-  let existingIndex = -1;
-  if (puzzleSets) {
-      existingIndex =
-          puzzleSets.findIndex(
-              s => s.SetId === name
-          );
-  }
-
-  if (existingIndex >= 0) {
-      puzzleSets[existingIndex] = {
-          ...puzzleSets[existingIndex],
-          ...newSet
-      };
-  } else {
-      puzzleSets.push(newSet);
-  }
-
-  localStorage.setItem(
-      "puzzleSets",
-      JSON.stringify(puzzleSets)
-  );
+  const existingSet = getSets().find(s => s.SetId === name);
+  createSet({ ...existingSet, ...newSet }, puzzles);
 
   document.getElementById("modalRoot").innerHTML = "";
 
@@ -1220,13 +1205,6 @@ async function createPeckerSet() {
 
   puzzles.sort((a, b) => Number(a.Rating) - Number(b.Rating));
 
-  const storageKey = `puzzles_${name}`;
-
-  localStorage.setItem(
-      storageKey,
-      JSON.stringify(puzzles)
-  );
-
   const averageRating = Math.round(
       puzzles.reduce(
           (sum, p) => sum + Number(p.Rating || 0),
@@ -1253,34 +1231,8 @@ async function createPeckerSet() {
       accuracyArray: [],
       solveTimeArray: []
   };
-  let puzzleSets = [];
-  console.log(localStorage.getItem('puzzleSets'));
-  if (localStorage.getItem('puzzleSets') != 'undefined' && localStorage.getItem('puzzleSets') != null) {
-      puzzleSets =
-          JSON.parse(localStorage.getItem("puzzleSets"));
-  }
-  console.log(puzzleSets);
-  let existingIndex = -1;
-  if (puzzleSets) {
-      existingIndex =
-          puzzleSets.findIndex(
-              s => s.SetId === name
-          );
-  }
-
-  if (existingIndex >= 0) {
-      puzzleSets[existingIndex] = {
-          ...puzzleSets[existingIndex],
-          ...newSet
-      };
-  } else {
-      puzzleSets.push(newSet);
-  }
-
-  localStorage.setItem(
-      "puzzleSets",
-      JSON.stringify(puzzleSets)
-  );
+  const existingSet = getSets().find(s => s.SetId === name);
+  createSet({ ...existingSet, ...newSet }, puzzles);
 
   document.getElementById("modalRoot").innerHTML = "";
 
@@ -1290,22 +1242,6 @@ async function createPeckerSet() {
 }
 
 //puzzleScreen Functions:
-/** Returns Puzzle Set with puzzle setid as setID*/
-async function loadPuzzles(setID) {
-  const storageKey = `puzzles_${setID}`;
-
-  // Check localStorage first
-  const cached = localStorage.getItem(storageKey);
-  if (cached) {
-      return JSON.parse(cached);
-  }
-
-  // Save JSON to localStorage
-  localStorage.setItem(storageKey, JSON.stringify(rows));
-
-  return rows;
-}
-
 /** Returns the puzzle move for the global PUZZLE*/
 function getPuzzleMoves() {
   return PUZZLE.moves
@@ -1440,7 +1376,7 @@ async function endPuzzleTrainer() {
   board.setPosition("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
   puzzleCounter.textContent = "!!";
 
-  const setStats = JSON.parse(localStorage.getItem("puzzleSets")) || [];
+  const setStats = getSets();
 
   const row = setStats.find(r => r.SetId === currentSetId);
 
@@ -1493,7 +1429,7 @@ async function endPuzzleTrainer() {
       row.cycle++;
   }
 
-  localStorage.setItem("puzzleSets", JSON.stringify(setStats));
+  saveSet(row);
 
   await sleep(700);
   showSummary(timeTaken);
@@ -1565,14 +1501,14 @@ function pausePuzzleTrainer() {
   ignoreMoveEvents = true;
   let timeTaken = stopTimer();
 
-  const puzzleSets = JSON.parse(localStorage.getItem("puzzleSets")) || [];
+  const puzzleSets = getSets();
   const row = puzzleSets.find(r => r.SetId === currentSetId);
   if (row) {
       row.isPaused = 1;
       row.pausedAt = puzzleCount;
       row.pausedTime = elapsedSeconds;
       row.pausedSolveTracker = trackerData;
-      localStorage.setItem("puzzleSets", JSON.stringify(puzzleSets));
+      saveSet(row);
   }
   pauseTimeTaken.textContent = timeTaken;
   pauseCorrect.textContent = trackerData.filter(item => item.status === "correct").length;
@@ -1642,13 +1578,13 @@ function skipPuzzle() {
   renderPuzzleTracker();
   puzzleCount++;
 
-  const puzzleSets = JSON.parse(localStorage.getItem("puzzleSets")) || [];
+  const puzzleSets = getSets();
   const row = puzzleSets.find(r => r.SetId === currentSetId);
   if (row) {
       row.pausedAt = puzzleCount;
       row.pausedTime = elapsedSeconds;
       row.pausedSolveTracker = trackerData;
-      localStorage.setItem("puzzleSets", JSON.stringify(puzzleSets));
+      saveSet(row);
   }
   resetPuzzle();
 }
@@ -1677,14 +1613,14 @@ function nextPuzzle() {
   }
 
   puzzleCount++;
-  const puzzleSets = JSON.parse(localStorage.getItem("puzzleSets")) || [];
+  const puzzleSets = getSets();
   const row = puzzleSets.find(r => r.SetId === currentSetId);
 
   if (row) {
       row.pausedAt = puzzleCount;
       row.pausedTime = elapsedSeconds;
       row.pausedSolveTracker = trackerData;
-      localStorage.setItem("puzzleSets", JSON.stringify(puzzleSets));
+      saveSet(row);
   }
 
   renderPuzzleTracker();
@@ -1749,7 +1685,7 @@ function showSummary(timeTaken) {
   };
 
 
-  const puzzleSets_complete = JSON.parse(localStorage.getItem("puzzleSets"));
+  const puzzleSets_complete = getSets();
   const set = puzzleSets_complete.find(set => set.SetId === currentSetId);
 
   console.log(currentSetId);
@@ -1851,7 +1787,7 @@ function restartPuzzleTrainer() {
 /** Loads puzzle set and reders dashboardScreen*/
 async function loadPuzzleSets() {
 
-  puzzleSets = JSON.parse(localStorage.getItem("puzzleSets") || '[]');
+  puzzleSets = getSets();
 
   puzzleSets = puzzleSets.map(set => ({
       ...set,
@@ -2167,8 +2103,20 @@ function renderPuzzleSetCards() {
 }
 
 /** Renders set statistics overlay in the dashboardScreen*/
-function renderSetStatistics(setID) {
+async function renderSetStatistics(setID) {
   console.log(setID);
+
+  let puzzles;
+  try {
+      puzzles = await getPuzzles(setID);
+  } catch (error) {
+      console.error(error);
+      alert("Couldn't load this set. Check your connection and try again.");
+      return;
+  }
+  // The user may have started a set while this was loading
+  if (!dashboardScreen.classList.contains("active")) return;
+
   const themeMap = Object.values(CHESS_THEMES).flatMap(category => category.themes).reduce((map, theme) => ({
           ...map,
           [theme.id]: theme.label
@@ -2176,14 +2124,7 @@ function renderSetStatistics(setID) {
 
   setStatScreen.classList.add("active")
   // activateScreen(setStatScreen)
-  const puzzleSets =
-      JSON.parse(localStorage.getItem("puzzleSets")) || [];
-
-  const puzzles =
-      JSON.parse(localStorage.getItem(`puzzles_${setID}`)) || [];
-
-  console.log(typeof puzzles[0].Themes);
-  console.log(puzzles[0].Themes);
+  const puzzleSets = getSets();
 
   const set =
       puzzleSets.find(
@@ -2592,21 +2533,7 @@ function deleteSet(setId) {
       return;
   }
 
-  // Remove puzzle list
-  localStorage.removeItem(`puzzles_${setId}`);
-
-  // Remove set entry from puzzleSets
-  const puzzleSets =
-      JSON.parse(localStorage.getItem("puzzleSets")) || [];
-
-  const updatedSets = puzzleSets.filter(
-      (set) => String(set.SetId) !== String(setId)
-  );
-
-  localStorage.setItem(
-      "puzzleSets",
-      JSON.stringify(updatedSets)
-  );
+  removeSet(setId);
   returnToDashboard();
 
 }
@@ -2636,16 +2563,7 @@ function returnToDashboard() {
 
 /** Updates personal statistics with each rating solve */
 function updatePersonalStatistics(puzzleId, rating, status) {
-  // Load stats
-  const personalStats = JSON.parse(
-    localStorage.getItem("personalStats") || "[]"
-  );
-
-  // Load current rating
-  let personalRating = parseInt(
-    localStorage.getItem("personalRating") || "1400",
-    10
-  );
+  let personalRating = getRating();
 
   const currentRating = personalRating;
 
@@ -2672,24 +2590,14 @@ function updatePersonalStatistics(puzzleId, rating, status) {
   }
 
   // Store attempt
-  personalStats.push({
+  addAttempt({
     puzzleId,
     rating,
     currentRating,
     status,
     ratingChange: personalRating - currentRating,
     timestamp: Date.now(),
-  });
-
-  localStorage.setItem(
-    "personalStats",
-    JSON.stringify(personalStats)
-  );
-
-  localStorage.setItem(
-    "personalRating",
-    personalRating
-  );
+  }, personalRating);
 
   return personalRating;
 }
@@ -2697,14 +2605,9 @@ function updatePersonalStatistics(puzzleId, rating, status) {
 function renderPersonalStat() {
 
   personalStatScreen.classList.add("active");
-  const stats = JSON.parse(
-    localStorage.getItem("personalStats") || "[]"
-  );
+  const stats = getAttempts();
 
-  const currentRating = parseInt(
-    localStorage.getItem("personalRating") || "1400",
-    10
-  );
+  const currentRating = getRating();
 
   const correct = stats.filter(
     (s) => s.status === "c"
@@ -3021,7 +2924,7 @@ function renderPersonalStat() {
 
 // STARTS HERE:
 
-await initPuzzleDB();
+await Promise.all([initPuzzleDB(), initStore()]);
 
 board = new SimpleChessBoard({
   container: boardContainer,
@@ -3079,6 +2982,13 @@ board.on("move:end", async ({
 });
 
 await loadPuzzleSets();
+
+// Coming back to the tab: show progress made on other devices
+document.addEventListener("visibilitychange", async () => {
+  const onDashboard = () => dashboardScreen.classList.contains("active");
+  if (document.hidden || !onDashboard()) return;
+  if (await refreshStore() && onDashboard()) loadPuzzleSets();
+});
 
 document
   .getElementById("createSetBtn")

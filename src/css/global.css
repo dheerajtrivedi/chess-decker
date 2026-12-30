@@ -167,3 +167,22 @@ body {
   .danger {
 	color: #ff5d5d;
   }
+
+.save-banner {
+	position: fixed;
+	left: 50%;
+	bottom: 24px;
+	z-index: 10000;
+	max-width: min(90vw, 480px);
+	padding: 12px 20px;
+	border-radius: 10px;
+	background: #7a2e2e;
+	color: #fff;
+	font-size: 0.9rem;
+	text-align: center;
+	transform: translateX(-50%);
+}
+
+.save-banner[hidden] {
+	display: none;
+}

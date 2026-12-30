@@ -4,10 +4,19 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import express from "express";
+import { createApi } from "./api.js";
 
 const { AUTH_USERNAME, AUTH_PASSWORD, SESSION_SECRET, NODE_ENV, PORT = 3000 } = process.env;
 if (!AUTH_USERNAME || !AUTH_PASSWORD || !SESSION_SECRET) {
   console.error("AUTH_USERNAME, AUTH_PASSWORD and SESSION_SECRET must all be set.");
+  process.exit(1);
+}
+
+let api;
+try {
+  api = createApi(process.env);
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
 
@@ -97,17 +106,14 @@ app.post("/login", express.urlencoded({ extended: false, limit: "2kb" }), (req, 
   res.redirect(303, "/");
 });
 
-app.post("/logout", (req, res) => {
-  res.clearCookie(COOKIE, COOKIE_OPTIONS);
-  res.redirect(303, "/login");
-});
-
 // Everything below this line requires a login.
 app.use((req, res, next) => {
   if (isLoggedIn(req)) return next();
   if (req.path === "/" || req.path.endsWith(".html")) return res.redirect("/login");
   res.status(401).send("Login required");
 });
+
+app.use("/api", api);
 
 app.use(
   express.static(DIST, {

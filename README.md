@@ -42,7 +42,7 @@ The database contains hundreds of thousands of real tactical positions extracted
 - Defensive resources
 - Strategic combinations
 
-All puzzle generation happens locally in your browser, allowing fast set creation without requiring an internet connection after the application has been loaded.
+Puzzles are picked locally in your browser, which keeps set creation fast.
 
 ---
 
@@ -66,20 +66,11 @@ The goal is not merely to solve puzzles correctly, but to develop automatic patt
 
 ---
 
-### Important
+### Your Progress
 
-⚠️ **All progress is stored locally.**
+Puzzle sets, attempts and your rating are saved to a [Turso](https://turso.tech) database, so they follow you across browsers and devices. Nothing is kept in the browser.
 
-If you:
-
-* Clear browser data
-* Clear site storage
-* Use private/incognito mode
-* Switch browsers or devices
-
-your puzzle sets and progress will be permanently lost.
-
-Consider periodically exporting or backing up your data if long-term tracking is important.
+If the connection drops while you are solving, keep the tab open: unsaved progress is sent once the connection is back.
 
 ---
 
@@ -94,13 +85,26 @@ Whether you're building custom tactical sets or following a structured Woodpecke
 ---
 ## Running and Deploying
 
-`npm run dev` starts Vite for development, without a login.
+`npm run dev` starts Vite for development, without a login. It needs the two `TURSO_` variables below in `.env`, and reads and writes that database.
 
 `npm run build && npm start` runs the real server, which serves the site only to logged-in users. It needs these environment variables (a local `.env` file works; never commit it):
 
 * `AUTH_USERNAME`
 * `AUTH_PASSWORD`
 * `SESSION_SECRET`: a long random string, e.g. from `openssl rand -hex 32`
+* `TURSO_DATABASE_URL`
+* `TURSO_AUTH_TOKEN`
+
+To create the database and get its two values:
+
+```sh
+turso auth login
+turso db create chess-trainer
+turso db show chess-trainer --url
+turso db tokens create chess-trainer
+```
+
+The server creates the tables itself. To develop without touching your real progress, set `TURSO_DATABASE_URL=file:dev.local` instead; it needs no token.
 
 For local use, also set `NODE_ENV=development` so the login cookie works over plain HTTP.
 

@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@0dexz0/simple-chess-board": "^0.2.1",
+    "@libsql/client": "^0.18.0",
     "chess.js": "^1.4.0",
     "express": "^5.3.0",
     "sql.js": "^1.14.1",

@@ -22,20 +22,6 @@
 	margin-bottom: 28px;
 }
 
-.logout-btn {
-	padding: 8px 16px;
-	border: none;
-	border-radius: 10px;
-	background: inherit;
-	color: inherit;
-	font: inherit;
-	font-size: 0.85rem;
-	white-space: nowrap;
-	cursor: pointer;
-	box-shadow: 3px 3px 10px rgb(26, 26, 26),
-				-3px -3px 10px rgb(46, 46, 46);
-}
-
 .dashboard-title {
 	margin: 0;
 	font-size: 2rem;

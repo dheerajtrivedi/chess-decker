@@ -1,0 +1,192 @@
+// Puzzle sets, attempts and the rating. They live in Turso, behind /api; this
+// keeps a copy in memory so the UI can read synchronously, and sends every
+// change to the server in order.
+
+const DEFAULT_RATING = 1400;
+const MAX_RETRY_MS = 30_000;
+
+let sets = [];
+let attempts = [];
+let rating = DEFAULT_RATING;
+const puzzlesBySet = new Map();
+
+// Callers change what they get before saving it, so give them a copy
+const copy = (value) => JSON.parse(JSON.stringify(value));
+
+async function request(method, path, body) {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body,
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok) {
+    const error = new Error(`${method} ${path} failed with status ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response;
+}
+
+const setPath = (setId) => `/sets?id=${encodeURIComponent(setId)}`;
+
+// ---- Status banner ----
+
+let banner;
+function showBanner(text) {
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.className = "save-banner";
+    banner.setAttribute("role", "status");
+    document.body.append(banner);
+  }
+  banner.textContent = text;
+  banner.hidden = !text;
+}
+
+// ---- Saving ----
+
+const queue = [];
+let sending = false;
+let changes = 0;
+
+function enqueue(change) {
+  changes++;
+  // Only the newest progress of a set matters, so replace one still waiting
+  if (change.method === "PATCH") {
+    const index = queue.findLastIndex((queued) => queued.path === change.path);
+    const inFlight = sending && index === 0;
+    if (index >= 0 && queue[index].method === "PATCH" && !inFlight) {
+      queue[index] = change;
+      return;
+    }
+  }
+  queue.push(change);
+  if (!sending) sendQueue();
+}
+
+async function sendQueue() {
+  sending = true;
+  let delay = 1000;
+  let rejected = false;
+  while (queue.length) {
+    const { method, path, body } = queue[0];
+    try {
+      await request(method, path, body);
+    } catch (error) {
+      console.error(error);
+      const { status } = error;
+      const permanent = status >= 400 && status < 500 && ![401, 408, 429].includes(status);
+      if (!permanent) {
+        showBanner(
+          status === 401
+            ? "Your login has expired. Log in again in another tab, and keep this one open so your progress is saved."
+            : "Can't save your progress right now. Retrying. Keep this tab open."
+        );
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        delay = Math.min(delay * 2, MAX_RETRY_MS);
+        continue;
+      }
+      rejected = true;
+    }
+    queue.shift();
+    delay = 1000;
+    showBanner(rejected ? "A change could not be saved. Reload to see what is stored." : "");
+  }
+  sending = false;
+}
+
+window.addEventListener("beforeunload", (event) => {
+  if (queue.length) event.preventDefault();
+});
+
+// ---- Loading ----
+
+async function load() {
+  const data = await (await request("GET", "/data")).json();
+  return () => {
+    sets = data.sets;
+    attempts = data.attempts;
+    rating = data.rating ?? DEFAULT_RATING;
+    puzzlesBySet.clear();
+  };
+}
+
+/** Loads everything; call once before using the rest of this module */
+export async function initStore() {
+  try {
+    (await load())();
+  } catch (error) {
+    if (error.status === 401) location.assign("/login");
+    else showBanner("Couldn't load your progress from the database. Reload to try again.");
+    throw error;
+  }
+}
+
+/** Picks up changes made on other devices. Returns whether it did. */
+export async function refreshStore() {
+  if (queue.length) return false;
+  const changesBefore = changes;
+  try {
+    const apply = await load();
+    if (changes !== changesBefore) return false;
+    apply();
+    return true;
+  } catch (error) {
+    console.error(error);
+    return false;
+  }
+}
+
+// ---- Puzzle sets ----
+
+export const getSets = () => copy(sets);
+
+/** Returns the puzzles of a set */
+export async function getPuzzles(setId) {
+  if (!puzzlesBySet.has(setId)) {
+    const response = await request("GET", `/sets/puzzles?id=${encodeURIComponent(setId)}`);
+    puzzlesBySet.set(setId, await response.json());
+  }
+  return copy(puzzlesBySet.get(setId));
+}
+
+/** Adds a set, or replaces the one with the same SetId */
+export function createSet(set, puzzles) {
+  const saved = copy(set);
+  const index = sets.findIndex((s) => s.SetId === saved.SetId);
+  if (index >= 0) sets[index] = saved;
+  else sets.push(saved);
+  puzzlesBySet.set(saved.SetId, copy(puzzles));
+  enqueue({ method: "PUT", path: setPath(saved.SetId), body: JSON.stringify({ set, puzzles }) });
+}
+
+/** Saves the progress of an existing set */
+export function saveSet(set) {
+  const saved = copy(set);
+  sets = sets.map((s) => (s.SetId === saved.SetId ? saved : s));
+  enqueue({ method: "PATCH", path: setPath(saved.SetId), body: JSON.stringify({ set }) });
+}
+
+export function removeSet(setId) {
+  sets = sets.filter((s) => s.SetId !== setId);
+  puzzlesBySet.delete(setId);
+  enqueue({ method: "DELETE", path: setPath(setId) });
+}
+
+// ---- Personal statistics ----
+
+export const getAttempts = () => copy(attempts);
+export const getRating = () => rating;
+
+/** Stores an attempt and the rating that follows from it */
+export function addAttempt(attempt, newRating) {
+  attempts.push(attempt);
+  rating = newRating;
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  enqueue({
+    method: "POST",
+    path: "/attempts",
+    body: JSON.stringify({ attempts: [{ ...attempt, id }], rating }),
+  });
+}
