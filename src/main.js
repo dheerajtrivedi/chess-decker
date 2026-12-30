@@ -415,6 +415,7 @@ puzzleScreen.innerHTML = `
   </div>
   <div class="board-panel">
     <div id="board"></div>
+    <div class="rush-countdown" id="rushCountdown" role="timer" aria-live="assertive" hidden></div>
   </div>
   
   <div class = "card">
@@ -2272,16 +2273,28 @@ function returnToDashboard() {
   activateScreen(dashboardScreen);
 }
 
-/** Shows the first puzzle of a Puzzle Rush run on the puzzle screen */
-function startRushPuzzles(rushPuzzles) {
+/** Shows the puzzle screen for the countdown of a Puzzle Rush run, without a puzzle yet */
+function prepareRushScreen() {
   stopTimer();
   currentSetId = "";
-  puzzles = rushPuzzles;
-  puzzleCount = 0;
   trackerData = [];
+  renderPuzzleTracker();
+  ignoreMoveEvents = true;
+  board.flipBoard("w");
+  board.setPosition("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+  puzzleCounter.textContent = 0;
+  puzzleTitle.textContent = "...";
+  statusText.textContent = "Get Ready";
+  sideIndicator.className = "side-indicator";
+  setMessage("Find the best move.");
   puzzleScreen.classList.add("rushing");
   activateScreen(puzzleScreen);
-  renderPuzzleTracker();
+}
+
+/** Shows the first puzzle of a Puzzle Rush run */
+function startRushPuzzles(rushPuzzles) {
+  puzzles = rushPuzzles;
+  puzzleCount = 0;
   resetPuzzle();
 }
 
@@ -2311,7 +2324,7 @@ async function playRushMove(move, isExpected) {
   puzzleCounter.textContent = rushScore();
   setMessage(correct ? "Correct!" : "Incorrect.");
 
-  await sleep(correct ? 200 : 500);
+  await sleep(correct ? 0 : 150); // as fast as possible, but let a mistake be seen
   if (activeRush() !== run) return; // ended or left in the meantime
   puzzleCount++;
   resetPuzzle();
@@ -2441,6 +2454,8 @@ initRush({
   modalRoot: document.getElementById("modalRoot"),
   clock: timerEl,
   strikes: document.getElementById("rushStrikes"),
+  countdown: document.getElementById("rushCountdown"),
+  onReady: prepareRushScreen,
   onStart: startRushPuzzles,
   onExit: returnToDashboard,
 });

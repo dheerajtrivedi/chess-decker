@@ -196,9 +196,13 @@ export async function pickPuzzles(minRating, maxRating, count) {
   return (await request("GET", `/puzzles/random?${query}`)).json();
 }
 
-/** Returns the puzzles of a Puzzle Rush run, easiest first */
-export async function pickRushPuzzles() {
-  return (await request("GET", "/puzzles/rush")).json();
+/**
+ * Returns the puzzles of a Puzzle Rush run, easiest first. Avoids puzzles that
+ * were attempted before, and the given ones, for as long as there are others.
+ */
+export async function pickRushPuzzles(alsoSeen) {
+  const seen = [...attempts.map((attempt) => attempt.puzzleId), ...alsoSeen];
+  return (await request("POST", "/puzzles/rush", JSON.stringify({ seen }))).json();
 }
 
 /** Returns a puzzle, or null if there is none with that id */

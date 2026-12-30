@@ -82,8 +82,54 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Moves are instant. The board sets some of these inline, hence !important. */
+.rushing .simplechessboard .pieces use,
+.rushing .simplechessboard .promotion-options :is(rect, use) {
+	transition: none !important;
+	animation: none !important;
+}
+
 .rushing .rush-hurry {
 	color: #ff5d5d;
+}
+
+.board-panel {
+	position: relative;
+}
+
+/* Covers the board, so nothing can be moved before the start */
+.rush-countdown {
+	position: absolute;
+	inset: 0;
+	z-index: 10;
+	display: grid;
+	place-items: center;
+	background: rgba(33, 33, 33, .6);
+	backdrop-filter: blur(6px);
+}
+
+.rush-countdown[hidden] {
+	display: none;
+}
+
+.rush-countdown span {
+	font-size: clamp(96px, 22vmin, 200px);
+	font-weight: 800;
+	line-height: 1;
+	animation: rush-count 1s ease-out both;
+}
+
+@keyframes rush-count {
+	from { opacity: 0; transform: scale(1.5); }
+	25% { opacity: 1; transform: scale(1); }
+	80% { opacity: 1; }
+	to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rush-countdown span {
+		animation: none;
+	}
 }
 
 /* ---- Results ---- */

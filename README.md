@@ -12,12 +12,12 @@ A modern chess puzzle trainer inspired by the **Woodpecker Method**, designed to
 
 ### ⚡ Puzzle Rush
 
-Solve as many puzzles as you can while they get harder, starting around 800. Three mistakes end the run.
+Solve as many puzzles as you can while they get harder, starting around 800. A 3-2-1 countdown starts the run, and three mistakes end it.
 
 * **3 min** and **5 min**: race against the clock
 * **Survival**: no time limit
 
-There are no hints and no second tries, but any checkmate counts. Afterwards you can review the puzzles you missed. Rush puzzles are included in your statistics and don't change your rating. A run you leave early is not saved.
+Each run picks puzzles you have not seen before, for as long as there are any. There are no hints and no second tries, but any checkmate counts. Afterwards you can review the puzzles you missed. Rush puzzles are included in your statistics and don't change your rating. A run you leave early is not saved.
 
 ---
 ### Puzzle Database

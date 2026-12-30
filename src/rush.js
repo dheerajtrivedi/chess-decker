@@ -9,12 +9,14 @@ export const RUSH_MODES = {
   survival: { label: "Survival", icon: "all_inclusive", seconds: null },
 };
 const MAX_STRIKES = 3;
+const COUNTDOWN = [3, 2, 1];
 const LAST_MOVE_MS = 700; // how long the losing move stays visible
 
-let options; // { screen, modalRoot, clock, strikes, onStart, onExit }
+let options; // { screen, modalRoot, clock, strikes, countdown, onReady, onStart, onExit }
 let run = null; // the run on screen, finished or not
 let ticking = null;
 let nextPuzzles = null;
+const shown = []; // ids of the puzzles shown since the page loaded, even in runs that were not saved
 
 const formatClock = (seconds) =>
   `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
@@ -24,7 +26,7 @@ const bestScore = (mode) =>
 
 /** Fetches the puzzles of the next run ahead of time, so that it starts at once */
 function preparePuzzles() {
-  nextPuzzles ??= pickRushPuzzles();
+  nextPuzzles ??= pickRushPuzzles(shown);
   const pending = nextPuzzles;
   pending.catch(() => {
     if (nextPuzzles === pending) nextPuzzles = null; // try again next time
@@ -90,13 +92,32 @@ async function startRush(mode, button) {
   options.screen.innerHTML = "";
 
   const { seconds } = RUSH_MODES[mode];
-  const now = Date.now();
-  run = { mode, answers: [], startedAt: now, endsAt: seconds && now + seconds * 1000, over: false };
+  const started = { mode, puzzles, answers: [], startedAt: null, endsAt: null, over: false };
+  run = started;
   clearInterval(ticking);
-  ticking = setInterval(tick, 100);
   showStrikes();
-  tick();
+  options.clock.textContent = formatClock(seconds ?? 0);
+  options.clock.classList.remove("rush-hurry");
+  options.onReady();
+  await countDown(started);
+  if (run !== started) return; // left during the countdown
+
+  started.startedAt = Date.now();
+  started.endsAt = seconds && started.startedAt + seconds * 1000;
+  ticking = setInterval(tick, 100);
   options.onStart(puzzles);
+}
+
+/** Shows 3, 2, 1 over the board. Stops early if the run is left. */
+async function countDown(started) {
+  const { countdown } = options;
+  countdown.hidden = false;
+  for (const count of COUNTDOWN) {
+    countdown.innerHTML = `<span>${count}</span>`;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if (run !== started) return;
+  }
+  countdown.hidden = true;
 }
 
 /** Updates the clock, and ends the run when time is up */
@@ -135,11 +156,17 @@ export function answerRush(puzzle, correct) {
   return true;
 }
 
+/** Remembers which puzzles the run showed, including one left unanswered */
+function rememberShown({ puzzles, answers, startedAt }) {
+  if (startedAt) shown.push(...puzzles.slice(0, answers.length + 1).map((p) => p.PuzzleId));
+}
+
 /** Ends the run, saves it and shows the results */
 export function finishRush(delay = 0) {
   if (!activeRush()) return;
   const finished = run;
   finished.over = true;
+  rememberShown(finished);
   clearInterval(ticking);
 
   const { mode, answers, startedAt, endsAt } = finished;
@@ -185,6 +212,8 @@ export function finishRush(delay = 0) {
 /** Leaves the run. One that has not ended yet is not saved. */
 export function leaveRush() {
   clearInterval(ticking);
+  options.countdown.hidden = true;
+  if (activeRush()) rememberShown(run);
   run = null;
 }
 
