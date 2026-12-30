@@ -92,6 +92,21 @@ Chess Ԁecker focuses on solving the **right puzzles repeatedly** until tactical
 Whether you're building custom tactical sets or following a structured Woodpecker cycle, Chess Ԁecker helps transform tactical knowledge into tactical intuition.
 
 ---
+## Running and Deploying
+
+`npm run dev` starts Vite for development, without a login.
+
+`npm run build && npm start` runs the real server, which serves the site only to logged-in users. It needs these environment variables (a local `.env` file works; never commit it):
+
+* `AUTH_USERNAME`
+* `AUTH_PASSWORD`
+* `SESSION_SECRET`: a long random string, e.g. from `openssl rand -hex 32`
+
+For local use, also set `NODE_ENV=development` so the login cookie works over plain HTTP.
+
+To deploy, create a Blueprint on Render from this repository. `render.yaml` holds the settings.
+
+---
 ## Acknowledgements
 
 Chess Ԁecker uses the excellent **SimpleChessBoard** library by 0Dexz0 for chessboard rendering and interaction.

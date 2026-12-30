@@ -527,7 +527,7 @@ pauseScreen.innerHTML = `
 `;
 
 dashboardScreen.innerHTML = `
-<div class = "sign" id = "sign"> Made by DT <span class="material-symbols-outlined very-small-icon">favorite</span> </div>
+<div class = "sign" id = "sign"> <span> Made by DT <span class="material-symbols-outlined very-small-icon">favorite</span> </span> </div>
 <div class="dashboard-container">
 
 <div class="dashboard-header">
@@ -539,6 +539,9 @@ dashboardScreen.innerHTML = `
     <p class="dashboard-note">  </p>
   </div>
 
+  <form method="post" action="/logout">
+    <button type="submit" class="logout-btn">Log out</button>
+  </form>
   
   <div id="modalRoot"></div>
 </div>
