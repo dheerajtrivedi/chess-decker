@@ -232,19 +232,70 @@
 	color: #a1a1aa;
 }
 
-@media (max-width: 900px) {
-	.twocol-setstat{
+.setstat-card {
+	flex-wrap: wrap;
+	gap: 16px;
+}
+
+@media (max-width: 960px) {
+	#setStatScreen {
+		padding: 0;
+	}
+
+	.setStatistics {
+		width: 100%;
+		max-height: calc(100dvh - 24px);
+		margin: 12px;
+		padding-bottom: 0;
+	}
+
+	.twocol-setstat {
 		display: flex;
 		flex-direction: column;
 	}
-	.table-head-row{
-		grid-template-columns: 40px 50px minmax(120px, 520px);
-	}	
-	.table-row{
-		grid-template-columns: 40px 50px minmax(120px, 520px);
+
+	.table-head-row,
+	.table-row {
+		grid-template-columns: 40px 50px minmax(0, 1fr);
 	}
+
+	.table-body {
+		max-height: 60dvh;
+	}
+
+	/* Delete and play stay in reach, however long the puzzle list is */
+	.setStatistics .modal-footer {
+		position: sticky;
+		bottom: 0;
+		z-index: 1;
+		padding: 10px 0 14px;
+		background: #212121;
+	}
+}
+
+@media (max-width: 600px) {
 	.setStatistics {
-		height: 90vh;
-		overflow-y: auto;
+		padding: 18px 12px 0;
+		border-radius: 24px;
+	}
+
+	.setstat-card,
+	.puzzleTable,
+	.stats-chart-container {
+		padding-inline: 16px;
+	}
+
+	.setstat-card:not(:has(.setstat-solve-card)) {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+	}
+
+	.setstat-solve-card {
+		width: 100%;
+	}
+
+	.setstat-solve-card .card-stats {
+		grid-template-columns: repeat(3, 1fr);
+		gap: 10px;
 	}
 }

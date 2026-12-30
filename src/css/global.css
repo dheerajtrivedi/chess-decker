@@ -3,7 +3,7 @@
 }
 
 body {
-	min-height: 100vh;
+	min-height: 100dvh;
 	margin: 0;
 	background: #212121;
 	color: #fafafa;
@@ -185,4 +185,31 @@ body {
 
 .save-banner[hidden] {
 	display: none;
+}
+
+button {
+	/* No zoom when tapping quickly, for example on Next Puzzle */
+	touch-action: manipulation;
+}
+
+/* Fingers need bigger targets than a mouse */
+@media (pointer: coarse) {
+	.small-flat-btn,
+	.start-btn {
+		flex: none;
+		width: 44px;
+		height: 44px;
+	}
+
+	*::-webkit-scrollbar {
+		width: 4px;
+		height: 4px;
+		margin: 0;
+		padding: 0;
+	}
+
+	*::-webkit-scrollbar-thumb {
+		border: 0;
+		background: #45454b;
+	}
 }

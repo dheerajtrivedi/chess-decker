@@ -2,7 +2,7 @@
     background-color: rgba(28, 28, 28, 0.432); /* Dim background */
     backdrop-filter: blur(12px);           /* Blurs elements behind it */
   
-      min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -55,7 +55,9 @@ hr {
 }
 
 .summary-screen {
-    min-width: 400px;
+    min-width: min(400px, 100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
     position: fixed;
     display: flex;
     justify-content: center;

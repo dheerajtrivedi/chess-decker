@@ -10,23 +10,14 @@ A modern chess puzzle trainer inspired by the **Woodpecker Method**, designed to
 
 ## Features
 
-### 🎯 Standard Puzzle Sets
+### ⚡ Puzzle Rush
 
-Create custom puzzle sets by selecting:
+Solve as many puzzles as you can while they get harder, starting around 800. Three mistakes end the run.
 
-* Number of puzzles
-* Rating range
-* Themes (optional)
+* **3 min** and **5 min**: race against the clock
+* **Survival**: no time limit
 
-For every training session, Chess Ԁecker tracks:
-
-* Accuracy
-* Solve time
-* Best solve time
-* Last solve date
-* Historical performance across attempts
-
-This allows you to monitor improvement over time and identify strengths and weaknesses.
+There are no hints and no second tries, but any checkmate counts. Afterwards you can review the puzzles you missed. Rush puzzles are included in your statistics and don't change your rating. A run you leave early is not saved.
 
 ---
 ### Puzzle Database
@@ -68,7 +59,7 @@ The goal is not merely to solve puzzles correctly, but to develop automatic patt
 
 ### Your Progress
 
-Puzzle sets, attempts and your rating are saved to a [Turso](https://turso.tech) database, so they follow you across browsers and devices. Nothing is kept in the browser.
+Puzzle sets, attempts, Puzzle Rush scores and your rating are saved to a [Turso](https://turso.tech) database, so they follow you across browsers and devices. Nothing is kept in the browser.
 
 If the connection drops while you are solving, keep the tab open: unsaved progress is sent once the connection is back.
 
@@ -80,7 +71,7 @@ Most chess trainers focus on solving more puzzles.
 
 Chess Ԁecker focuses on solving the **right puzzles repeatedly** until tactical patterns become instinctive.
 
-Whether you're building custom tactical sets or following a structured Woodpecker cycle, Chess Ԁecker helps transform tactical knowledge into tactical intuition.
+Whether you're racing through Puzzle Rush or following a structured Woodpecker cycle, Chess Ԁecker helps transform tactical knowledge into tactical intuition.
 
 ---
 ## Running and Deploying

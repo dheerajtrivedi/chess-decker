@@ -1,0 +1,146 @@
+/* ---- Mode picker ---- */
+
+.rush-note {
+	margin: 0;
+	font-size: .8rem;
+	line-height: 1.5;
+	color: #a1a1aa;
+}
+
+.rush-modes {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 14px;
+}
+
+.rush-mode {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 20px 8px;
+	border: 0;
+	border-radius: 16px;
+	font: inherit;
+	color: #fafafa;
+	background: inherit;
+	box-shadow: 1px 8px 20px #141414, -1px -4px 20px #2e2e2e;
+	cursor: pointer;
+	transition: transform .15s ease;
+}
+
+.rush-mode:hover {
+	transform: translateY(-2px);
+}
+
+.rush-mode:disabled {
+	opacity: .5;
+	cursor: wait;
+}
+
+.rush-mode .material-symbols-outlined {
+	font-size: 32px;
+	color: #60a5fa;
+}
+
+/* ---- Puzzle screen during a run ---- */
+
+.rush-strikes {
+	display: none;
+	justify-content: center;
+	gap: 10px;
+}
+
+.rushing .rush-strikes {
+	display: flex;
+}
+
+.rush-strikes span {
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 6px;
+	font-weight: 700;
+	color: #52525b;
+	box-shadow: inset 1px 3px 6px #141414, -1px -1px 4px #2e2e2e;
+}
+
+.rush-strikes .used {
+	color: #fff;
+	background: #e15241;
+	box-shadow: none;
+}
+
+.rushing .action-buttons {
+	display: none;
+}
+
+.rushing .timer {
+	height: 44px;
+	font-size: 36px;
+	font-variant-numeric: tabular-nums;
+}
+
+.rushing .rush-hurry {
+	color: #ff5d5d;
+}
+
+/* ---- Results ---- */
+
+.rush-score {
+	font-size: 72px;
+	font-weight: 800;
+	line-height: 1;
+	text-align: center;
+}
+
+.rush-best {
+	margin-bottom: 14px;
+	text-align: center;
+	color: #60a5fa;
+	font-weight: 600;
+}
+
+.rush-results {
+	padding: 0 14px;
+}
+
+.rush-missed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	padding: 14px 14px 0;
+}
+
+.rush-missed .rush-note {
+	flex-basis: 100%;
+}
+
+.rush-missed a {
+	padding: 8px 12px;
+	border-radius: 8px;
+	font-size: .85rem;
+	font-weight: 600;
+	color: #ff8a7a;
+	text-decoration: none;
+	box-shadow: 1px 3px 8px #141414, -1px -2px 8px #2e2e2e;
+}
+
+.rush-missed a:hover {
+	text-decoration: underline;
+}
+
+/* The card is a grid here; the strikes take the place of the hidden buttons */
+@media (max-width: 1200px) {
+	.rush-strikes {
+		grid-area: buttons;
+		align-items: center;
+	}
+
+	.rushing .timer {
+		height: auto;
+		font-size: 24px;
+	}
+}

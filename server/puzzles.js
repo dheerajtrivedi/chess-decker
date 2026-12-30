@@ -9,6 +9,18 @@ import express from "express";
 const DB_FILE = path.join(import.meta.dirname, "lichess-puzzles.db");
 const MAX_PUZZLES = 2000;
 
+// A Puzzle Rush run: a few puzzles from every 100 rating points, then plenty at
+// the top. Below 800 there are too few puzzles to start any lower.
+const RUSH_PUZZLES = `
+  SELECT * FROM puzzles WHERE rowid IN (
+    SELECT id FROM (
+      SELECT id, band, ROW_NUMBER() OVER (PARTITION BY band ORDER BY RANDOM()) AS place
+      FROM (SELECT rowid AS id, MIN((Rating - 800) / 100, 16) AS band FROM puzzles WHERE Rating >= 800)
+    )
+    WHERE place <= CASE band WHEN 16 THEN 120 ELSE 5 END
+  )
+  ORDER BY Rating`;
+
 export function createPuzzleApi() {
   const db = createClient({ url: pathToFileURL(DB_FILE).href });
   const api = express.Router();
@@ -34,6 +46,10 @@ export function createPuzzleApi() {
     res.json(rows);
   });
 
+  api.get("/rush", async (req, res) => {
+    res.json((await db.execute(RUSH_PUZZLES)).rows);
+  });
+
   api.get("/one", async (req, res) => {
     if (typeof req.query.id !== "string" || !req.query.id) {
       return res.status(400).json({ error: "Missing puzzle id" });
@@ -44,6 +60,19 @@ export function createPuzzleApi() {
     });
     if (!rows.length) return res.status(404).json({ error: "Puzzle not found" });
     res.json(rows[0]);
+  });
+
+  // A POST because the list of ids can be too long for a URL. Needs a JSON body parser.
+  api.post("/themes", async (req, res) => {
+    const { ids } = req.body ?? {};
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
+      return res.status(400).json({ error: "Invalid puzzle ids" });
+    }
+    const { rows } = await db.execute({
+      sql: "SELECT PuzzleId, Themes FROM puzzles WHERE PuzzleId IN (SELECT value FROM json_each(?))",
+      args: [JSON.stringify(ids)],
+    });
+    res.json(Object.fromEntries(rows.map((row) => [row.PuzzleId, JSON.parse(row.Themes)])));
   });
 
   return api;

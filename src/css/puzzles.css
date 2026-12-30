@@ -1,6 +1,6 @@
 #puzzleScreen {
 	width: 100%;
-	height: 100vh;
+	height: 100dvh;
 	/* overflow-y: auto; */
 	/* background: #212121; */
 	color: #fafafa;
@@ -286,16 +286,153 @@
 		box-shadow .15s ease;
 }
 
-@media (max-width: 900px) {
-	.layout {
-		min-height: auto;
-		grid-template-columns: 1fr;
-		justify-items: center;
+/* Tablets and phones. Everything fits on the screen without scrolling, because
+   a drag that starts on the board moves a piece instead of the page. */
+@media (max-width: 1200px) {
+	#returnToDashboard4 {
+		top: 8px;
+		left: 12px;
+		width: 44px;
+		height: 44px;
 	}
 
-	.board-panel,
+	.board-panel {
+		padding: 0;
+	}
+
 	.card {
-		width: 100%;
-		max-width: 720px;
+		display: grid;
+		gap: 8px;
+		padding: 10px 14px;
+	}
+
+	.layout > .card {
+		grid-template:
+			"status status timer" auto
+			"message message message" auto
+			"tracker tracker tracker" minmax(0, 1fr)
+			"rating buttons buttons" auto / auto minmax(0, 1fr) auto;
+	}
+
+	.status-row { grid-area: status; justify-content: flex-start; }
+	.timer { grid-area: timer; min-width: 0; height: auto; padding: 0; }
+	.messageBox { grid-area: message; justify-content: flex-start; min-width: 0; height: auto; padding: 0; }
+	.trackerInfo { grid-area: tracker; min-height: 0; padding: 12px; }
+	.title { grid-area: rating; justify-self: start; }
+	.action-buttons { grid-area: buttons; margin: 0; padding: 0; align-items: center; }
+
+	.subtitle {
+		min-width: 0;
+		padding: 0 10px;
+		font-size: 20px;
+	}
+
+	.title {
+		height: 40px;
+		margin: 4px;
+		font-size: 22px;
+	}
+
+	.puzzle-tracker {
+		grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+		gap: 10px;
+	}
+}
+
+/* Board on top, the rest below it */
+@media (max-width: 1200px) and (orientation: portrait) {
+	.layout {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 10px;
+		padding: 8px 12px 12px;
+	}
+
+	.card2 {
+		padding: 0;
+		align-items: center;
+	}
+
+	.puzzleCounter {
+		height: 44px;
+		font-size: 28px;
+	}
+
+	.board-panel {
+		flex: none;
+		/* 290px is what the counter and the card need */
+		width: min(100%, 100dvh - 290px);
+		min-width: 240px;
+	}
+
+	.card {
+		flex: 1;
+		height: auto;
+		min-height: 170px;
+		max-width: 1000px;
+	}
+}
+
+/* Board beside the rest, as large as the height allows */
+@media (max-width: 1200px) and (orientation: landscape) {
+	.layout {
+		grid-template-columns: 56px minmax(0, calc(100dvh - 20px)) clamp(200px, 28vw, 300px);
+		gap: 12px;
+		padding: 0 8px;
+		overflow: hidden;
+	}
+
+	.card2 {
+		padding-top: 64px;
+	}
+
+	.puzzleCounter {
+		min-width: 0;
+		height: auto;
+		padding: 0;
+		font-size: 20px;
+	}
+
+	.card {
+		align-self: center;
+		height: calc(100dvh - 20px);
+	}
+
+	.subtitle {
+		padding: 0 8px;
+		font-size: 17px;
+	}
+}
+
+@media (max-width: 1200px) and (max-height: 500px) {
+	.subtitle {
+		padding: 0 6px;
+		font-size: 15px;
+	}
+
+	.side-indicator {
+		width: 16px;
+		height: 16px;
+	}
+
+	.messageBox {
+		font-size: 13px;
+	}
+
+	.title {
+		min-width: 0;
+		padding: 0 8px;
+		margin: 0;
+		font-size: 16px;
+	}
+
+	.layout > .card {
+		padding: 10px;
+	}
+
+	.action-buttons {
+		gap: 0;
 	}
 }

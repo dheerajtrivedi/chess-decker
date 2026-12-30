@@ -8,13 +8,13 @@ import "./css/puzzles.css";
 import "./css/dashboard.css";
 import "./css/summary.css";
 import "./css/setstat.css";
-import "./css/personalStats.css";
+import "./css/statistics.css";
+import "./css/rush.css";
 
 
 import {
   addAttempt,
   createSet,
-  getAttempts,
   getPuzzles,
   getRating,
   getRatingCounts,
@@ -25,6 +25,16 @@ import {
   removeSet,
   saveSet
 } from "./store.js";
+import { renderStatistics } from "./statistics.js";
+import {
+  activeRush,
+  answerRush,
+  finishRush,
+  initRush,
+  leaveRush,
+  openRushPicker,
+  rushScore
+} from "./rush.js";
 
 const CHESS_THEMES = {
   tactics: {
@@ -394,6 +404,7 @@ const pauseScreen = document.getElementById("pauseScreen");
 const dashboardScreen = document.getElementById("dashboardScreen");
 const setStatScreen = document.getElementById("setStatScreen");
 const personalStatScreen = document.getElementById("personalStatScreen");
+const rushScreen = document.getElementById("rushScreen");
 
 
 puzzleScreen.innerHTML = `
@@ -408,6 +419,7 @@ puzzleScreen.innerHTML = `
   
   <div class = "card">
     <div class="timer" id="timer">00:00</div>
+    <div class="rush-strikes" id="rushStrikes" role="img"></div>
     <div class="status-row">
       <div id="sideIndicator" class="side-indicator"></div>
       <div class="subtitle" id="statusText">In Progress</div>
@@ -559,11 +571,14 @@ dashboardScreen.innerHTML = `
 <div id="puzzleSetGrid" class="puzzle-set-grid"></div>
 </div>
 
-<button class="dashboard-primary-btn" id="createPeckerSetBtn">
+<button class="dashboard-primary-btn" id="statisticsBtn" aria-label="Statistics">
+<span class="material-symbols-outlined">bar_chart</span>
+</button>
+<button class="dashboard-primary-btn" id="createPeckerSetBtn" aria-label="Create Woodpecker set">
 <span class="material-symbols-outlined">raven</span>
 </button>
-<button class="dashboard-primary-btn" id="createSetBtn">
-+
+<button class="dashboard-primary-btn" id="rushBtn" title="Puzzle Rush" aria-label="Puzzle Rush">
+<span class="material-symbols-outlined">bolt</span>
 </button>
 `;
 
@@ -611,7 +626,7 @@ async function startPuzzleSet(setID) {
   currentStep = 0;
   ignoreMoveEvents = false;
   puzzleCount = 0;
-  timerInterval = null;
+  stopTimer();
   elapsedSeconds = 0;
   trackerData = [];
   puzzleSets = [];
@@ -686,6 +701,7 @@ async function deactivateAllScreen() {
   dashboardScreen.classList.remove("active");
   setStatScreen.classList.remove("active");
   personalStatScreen.classList.remove("active");
+  rushScreen.classList.remove("active");
 }
 
 async function activateScreen(screen) {
@@ -709,7 +725,7 @@ async function openPeckerSetModal() {
     <div class="create-set-card">
 
       <div class="modal-header">
-        <h2 class = "pecker">CREATE WOODPEKCER STYLE SET</h2>
+        <h2 class = "pecker">CREATE WOODPECKER STYLE SET</h2>
         <button id="cancelCreate" class="small-flat-btn">
           <span class="material-symbols-outlined small-size">
           close
@@ -876,257 +892,6 @@ async function openPeckerSetModal() {
           "click",
           createPeckerSet
       );
-}
-
-/** Renders overlay modal to create Normal Puzzle Set */
-async function openPuzzleSetModal() {
-
-  const ratingCounts = await loadRatingCounts();
-  if (!ratingCounts) return;
-
-  const minRating = ratingCounts[0][0];
-  const maxRating = ratingCounts.at(-1)[0];
-
-  document.getElementById("modalRoot").innerHTML = `
-    <div class="modal-overlay">
-
-      <div class="create-set-card">
-
-        <div class="modal-header">
-          <h2>CREATE SET</h2>
-          <button id="cancelCreate" class="small-flat-btn">
-            <span class="material-symbols-outlined small-size">
-            close
-            </span>
-          </button>
-        </div>
-
-        <input
-          id="setName"
-          class="set-name-input"
-          placeholder="SET NAME"
-        />
-
-        <div class="slider-section">
-
-          <div class="slider-row">
-            <div class = "slider-label">
-              <div class="slider-label-label">
-                Puzzles
-              </div>
-
-              <div
-                class="slider-label-value"
-                id="countValue"
-              >
-                100
-              </div>
-            </div>
-          <div class="range-slider">
-            <input
-              id="puzzleCount"
-              type="range"
-              min="10"
-              max="1000"
-              value="100"
-              step="5"
-            />
-          </div>
-          </div>
-
-          <div class="slider-row">
-            <div class = "slider-label">
-              <div class="slider-label-label">
-                Rating
-              </div>
-
-              <div
-                class="slider-label-value"
-                id="ratingValue"
-              >
-                ${minRating} – ${maxRating}
-              </div>
-            </div>
-
-            <div class="range-slider">
-              <input
-                id="minRating"
-                type="range"
-                min="700"
-                max="2850"
-                value="1200"
-                step="50"
-              />
-
-              <input
-                id="maxRating"
-                type="range"
-                min="700"
-                max="2850"
-                value="1800"
-                step="50"
-              />
-            </div>
-
-          </div>
-
-        </div>
-        
-        <div class ="modal-footer">
-          <div
-            id="foundCount"
-            class="found-pill"
-          >
-            Calculating...
-          </div>
-          <button
-            id="confirmCreate"
-            class="round-btn"
-          >
-            +
-          </button>
-          
-        </div>
-        </div>
-
-    </div>
-  `;
-
-  const countSlider =
-      document.getElementById("puzzleCount");
-
-  const minSlider =
-      document.getElementById("minRating");
-
-  const maxSlider =
-      document.getElementById("maxRating");
-
-  function updateCount() {
-
-      let min = Number(minSlider.value);
-      let max = Number(maxSlider.value);
-
-      if (min > max) {
-          [min, max] = [max, min];
-      }
-
-      document.getElementById(
-          "countValue"
-      ).textContent = countSlider.value;
-
-      document.getElementById(
-          "ratingValue"
-      ).textContent = `${min} – ${max}`;
-
-      const total = ratingCounts.reduce(
-          (sum, [rating, count]) => rating >= min && rating <= max ? sum + count : sum,
-          0
-      );
-
-      document.getElementById(
-              "foundCount"
-          ).textContent =
-          `${total.toLocaleString()} puzzles found`;
-  }
-
-  countSlider.addEventListener(
-      "input",
-      updateCount
-  );
-
-  minSlider.addEventListener(
-      "input",
-      updateCount
-  );
-
-  maxSlider.addEventListener(
-      "input",
-      updateCount
-  );
-
-  updateCount();
-
-  document
-      .getElementById("cancelCreate")
-      .addEventListener("click", () => {
-          document.getElementById(
-              "modalRoot"
-          ).innerHTML = "";
-      });
-
-  document
-      .getElementById("confirmCreate")
-      .addEventListener(
-          "click",
-          createPuzzleSet
-      );
-}
-
-/** Creates a new normal puzzle set, setName, puzzleCount, minRating, MaxRating extracted from overlay modal */
-async function createPuzzleSet() {
-
-  const name =
-      document.getElementById("setName").value.trim();
-
-  if (!name) {
-      alert("Enter a set name");
-      return;
-  }
-
-  const count =
-      Number(document.getElementById("puzzleCount").value);
-
-  const minRating =
-      Number(document.getElementById("minRating").value);
-
-  const maxRating =
-      Number(document.getElementById("maxRating").value);
-
-  const puzzles = await pickPuzzlesForModal(minRating, maxRating, count);
-  if (!puzzles) return;
-
-  puzzles.sort((a, b) => Number(a.Rating) - Number(b.Rating));
-
-  // -------------------------
-  // Calculate metadata
-  // -------------------------
-
-  const averageRating = Math.round(
-      puzzles.reduce(
-          (sum, p) => sum + Number(p.Rating || 0),
-          0
-      ) / puzzles.length
-  );
-
-  const newSet = {
-      SetId: name,
-      AverageRating: averageRating,
-      NumberPuzzle: puzzles.length,
-      pecker: 0,
-
-      lastSolveTime: null,
-      bestTime: null,
-      lastSolveDate: null,
-      averageAccuracy: null,
-      isPaused: 0,
-      pausedAt: 0,
-      pausedTime: 0,
-      pausedSolveTracker: [],
-      accuracyArray: [],
-      solveTimeArray: []
-  };
-
-  // -------------------------
-  // Save set
-  // -------------------------
-  const existingSet = getSets().find(s => s.SetId === name);
-  createSet({ ...existingSet, ...newSet }, puzzles);
-
-  document.getElementById("modalRoot").innerHTML = "";
-
-  if (typeof loadPuzzleSets === "function") {
-      loadPuzzleSets();
-  }
 }
 
 /** Creates a new woodpecker style puzzle set, setName, puzzleCount, minRating, MaxRating extracted from overlay modal */
@@ -1391,7 +1156,8 @@ async function resetPuzzle() {
   mistakes = 0;
   tookHint = 0;
   if (puzzleCount >= puzzles.length) {
-      endPuzzleTrainer();
+      if (activeRush()) finishRush();
+      else endPuzzleTrainer();
       return;
   }
   loadCurrentPuzzle();
@@ -1416,7 +1182,7 @@ async function resetPuzzle() {
   updateUI();
 
   setMessage("Find the best move.");
-  puzzleCounter.textContent = puzzleCount + 1;
+  puzzleCounter.textContent = activeRush() ? rushScore() : puzzleCount + 1;
 }
 
 /** Marks arrow on the board for the next correct move */
@@ -1722,6 +1488,17 @@ function restartPuzzleTrainer() {
   puzzleCount = 0;
   trackerData = [];
   puzzleTitle.textContent = "...";
+
+  const row = getSets().find(r => r.SetId === currentSetId);
+  if (row) {
+      row.isPaused = 1;
+      row.pausedAt = 0;
+      row.pausedTime = 0;
+      row.pausedSolveTracker = [];
+      // Restarting mid-cycle keeps the start date; after a finished cycle a new one begins
+      if (row.pecker && !row.cycle_start_date) row.cycle_start_date = new Date();
+      saveSet(row);
+  }
 
   activateScreen(puzzleScreen);
 
@@ -2486,27 +2263,58 @@ function deleteSet(setId) {
 
 }
 
-function parseTimestamp(timestamp) {
-  const d = new Date(timestamp);
-
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  
-  const formatted =
-      d.toDateString() === today.toDateString()
-          ? `Today`
-          : d.toDateString() === yesterday.toDateString()
-          ? `Yesterday`
-          : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-
-  return formatted;
-}
-
 /** Navigates back to Dashboard*/
 function returnToDashboard() {
+  stopTimer();
+  leaveRush();
+  puzzleScreen.classList.remove("rushing");
   loadPuzzleSets();
   activateScreen(dashboardScreen);
+}
+
+/** Shows the first puzzle of a Puzzle Rush run on the puzzle screen */
+function startRushPuzzles(rushPuzzles) {
+  stopTimer();
+  currentSetId = "";
+  puzzles = rushPuzzles;
+  puzzleCount = 0;
+  trackerData = [];
+  puzzleScreen.classList.add("rushing");
+  activateScreen(puzzleScreen);
+  renderPuzzleTracker();
+  resetPuzzle();
+}
+
+/** Handles a move of the user during Puzzle Rush: one mistake ends the puzzle */
+async function playRushMove(move, isExpected) {
+  // Any checkmate solves the puzzle, even if another move is stored
+  const isMate = move.san.endsWith("#");
+  const isLastMove = currentStep + 2 >= getTotalSteps();
+  if (isExpected && !isMate && !isLastMove) {
+      setMessage("Correct!");
+      await advancePuzzle();
+      return;
+  }
+
+  const correct = isMate || isExpected;
+  const puzzle = puzzles[puzzleCount];
+  const run = activeRush();
+  solved = true;
+  ignoreMoveEvents = true;
+  if (!answerRush(puzzle, correct)) return;
+
+  trackerData.push({
+      rating: puzzle.Rating,
+      status: correct ? "correct" : "wrong"
+  });
+  renderPuzzleTracker();
+  puzzleCounter.textContent = rushScore();
+  setMessage(correct ? "Correct!" : "Incorrect.");
+
+  await sleep(correct ? 200 : 500);
+  if (activeRush() !== run) return; // ended or left in the meantime
+  puzzleCount++;
+  resetPuzzle();
 }
 
 /** Updates personal statistics with each rating solve */
@@ -2550,324 +2358,18 @@ function updatePersonalStatistics(puzzleId, rating, status) {
   return personalRating;
 }
 
-function renderPersonalStat() {
+/** Opens the statistics page, or updates it with what the store now holds */
+function openStatistics() {
+  // The other categories (phase, length, source...) describe a puzzle but are not a skill
+  const { tactics, mates, attack, endgames, pawns } = CHESS_THEMES;
+  const themes = [tactics, mates, attack, endgames, pawns].flatMap((category) => category.themes);
 
-  personalStatScreen.classList.add("active");
-  const stats = getAttempts();
-
-  const currentRating = getRating();
-
-  const correct = stats.filter(
-    (s) => s.status === "c"
-  ).length;
-
-  const wrong = stats.filter(
-    (s) => s.status === "w"
-  ).length;
-
-  const skipped = stats.filter(
-    (s) => s.status === "s"
-  ).length;
-
-  const totalAttempts = stats.length;
-
-  const accuracy =
-    totalAttempts > 0
-      ? Math.round(
-          (correct / totalAttempts) * 100
-        )
-      : 0;
-
-  const uniquePuzzles = new Set(
-    stats.map((s) => s.puzzleId)
-  ).size;
-
-  const recentAttempts = [...stats]
-    .reverse()
-    .slice(0, 50);
-
-  personalStatScreen.innerHTML = `
-  <div class="modal-overlay">
-
-    <div class="setStatistics">
-
-      <div class="modal-header">
-        <div>
-            <div class="set-id">Personal Statistics</div>
-        </div>
-
-        <button
-          id="returnToDashboard5"
-          class="small-flat-btn"
-        >
-          <span class="material-symbols-outlined small-size">
-            close
-          </span>
-        </button>
-      </div>
-
-      <div class="twocol-setstat">
-
-        <div class="stats-section">
-
-          <div class="setstat-card">
-
-            <div class="stat-item">
-              <div class="label">Rating</div>
-              <div class="value">
-                ${currentRating}
-              </div>
-            </div>
-
-            <div class="stat-item">
-              <div class="label">Accuracy</div>
-              <div class="value">
-                ${accuracy}%
-              </div>
-            </div>
-
-            <div class="stat-item">
-              <div class="label">SEEN</div>
-              <div class="value">
-                ${totalAttempts}
-              </div>
-            </div>
-
-            <div class="stat-item">
-              <div class="label">UNIQUE</div>
-              <div class="value">
-                ${uniquePuzzles}
-              </div>
-            </div>
-
-          </div>
-
-          <div class="setstat-card">
-
-            <div class="stat-item">
-              <div class="label">Correct</div>
-              <div class="value">
-                ${correct}
-              </div>
-            </div>
-
-            <div class="stat-item">
-              <div class="label">Wrong</div>
-              <div class="value">
-                ${wrong}
-              </div>
-            </div>
-
-            <div class="stat-item">
-              <div class="label">Skipped</div>
-              <div class="value">
-                ${skipped}
-              </div>
-            </div>
-
-          </div>
-
-          <div class="stats-chart-container">
-
-            <div class="setstat-solve-title">
-              <div class="set-id">
-                Rating Progress
-              </div>
-            </div>
-
-            <canvas
-              id="personalRatingChart"
-              class="statisticsChart"
-            ></canvas>
-
-          </div>
-
-        </div>
-
-        <div class="puzzleTable">
-
-          <div class="table-title">
-            Recent Attempts
-          </div>
-
-          <div class="table-head">
-            <div class="table-head-row personal-stat">
-              <div>Date</div>
-              <div>Rating</div>
-              <div>Result</div>
-              <div><span class="material-symbols-outlined personal-stat">trending_up</span></div>
-            </div>
-          </div>
-
-          <div class="table-body">
-            ${
-              recentAttempts.length
-                ? recentAttempts
-                    .map(
-                      (s, index) => `
-                    <div
-                      class="table-row personal-stat"
-                      data-puzzleid="${s.puzzleId}"
-                    >
-                      <div>${parseTimestamp(s.timestamp)}</div>
-
-                      <div>
-                        ${s.rating}
-                      </div>
-
-                      <div class="tracker-item ${s.status}">
-                        <div class="tracker-icon">
-                          ${
-                            s.status === "c"
-                              ? "✓"
-                              : s.status === "w"
-                              ? "✕"
-                              : "−"
-                          }
-                        </div>
-                      </div>
-
-                      <div>
-                        ${
-                          s.ratingChange > 0
-                            ? "+" +
-                              s.ratingChange
-                            : s.ratingChange
-                        }
-                      </div>
-                    </div>
-                  `
-                    )
-                    .join("")
-                : `
-                <div class="emptyState">
-                  No attempts yet
-                </div>
-              `
-            }
-
-          </div>
-
-        </div>
-
-      </div>
-
-    </div>
-
-  </div>
-  `;
-
-  // Chart
-  if (
-    typeof Chart !== "undefined" &&
-    stats.length
-  ) {
-    const labels = stats.map(
-      (_, i) => i + 1
-    );
-
-    let rating = 1400;
-
-    const ratingHistory = stats.map((s) => {
-      rating += s.ratingChange || 0;
-      return rating;
-    });
-
-    const ctx = document
-      .getElementById("personalRatingChart")
-      .getContext("2d");
-
-    window.personalRatingChart =
-      new Chart(ctx, {
-        type: "line",
-        data: {
-          labels,
-          datasets: [
-            {
-              label: "Rating",
-              data: ratingHistory,
-              tension: 0.3,
-            },
-          ],
-        },
-        options: {
-          responsive: false,
-          maintainAspectRatio: false,
-          layout: {
-              padding: {
-                  top: 0,
-              },
-          },
-          plugins: {
-              legend: {
-                  position: 'top',
-                  align: 'center',
-                  labels: {
-                      boxWidth: 10,
-                      font: {
-                          family: "'Montserrat', sans-serif",
-                          size: 12
-                      }
-                  }
-              }
-          },
-          elements: {
-              line: {
-                  borderWidth: 2,
-              },
-              point: {
-                  radius: 1,
-              },
-          },
-          interaction: {
-              mode: "index",
-              intersect: false,
-          },
-          scales: {
-              y: {
-                  type: "linear",
-                  position: "left",
-                  // min: 0,
-                  // max: 100,
-                  ticks: {
-                      font: {
-                          family: "'Montserrat', sans-serif",
-                          size: 12,
-                      },
-                  },
-                  title: {
-                      display: true,
-                      text: "Accuracy %",
-                  },
-                  grid: {
-                      lineWidth: 0,
-                  },
-              },
-              x: {
-                  ticks: {
-                      font: {
-                          family: "'Montserrat', sans-serif",
-                          size: 10,
-                      },
-                  },
-                  grid: {
-                      lineWidth: 0,
-                  },
-              }
-          },
-      },
-      });
-  }
-  document.getElementById("returnToDashboard5").addEventListener("click", returnToDashboard);
-  document
-      .querySelectorAll(".table-row")
-      .forEach((row) => {
-          row.addEventListener("click", () => {
-              const url = new URL("puzzle.html", window.location.origin);
-              url.searchParams.set("puzzleId", row.dataset.puzzleid);
-              window.open(url.toString(), "_blank");
-          });
-      });
+  activateScreen(personalStatScreen);
+  renderStatistics({
+    screen: personalStatScreen,
+    themeLabels: new Map(themes.map(({ id, label }) => [id, label])),
+    onBack: returnToDashboard,
+  });
 }
 
 // STARTS HERE:
@@ -2906,6 +2408,11 @@ board.on("move:end", async ({
   const expectedMove =
       getExpectedMove();
 
+  if (activeRush()) {
+      await playRushMove(move, playedMove === expectedMove);
+      return;
+  }
+
   if (playedMove !== expectedMove) {
       mistakes++;
 
@@ -2929,21 +2436,33 @@ board.on("move:end", async ({
   await advancePuzzle();
 });
 
+initRush({
+  screen: rushScreen,
+  modalRoot: document.getElementById("modalRoot"),
+  clock: timerEl,
+  strikes: document.getElementById("rushStrikes"),
+  onStart: startRushPuzzles,
+  onExit: returnToDashboard,
+});
+
 await loadPuzzleSets();
 
-// Fetch early so the create-set modals open at once; they retry if this fails
+// Fetch early so the create-set modal opens at once; it retries if this fails
 getRatingCounts().catch(console.error);
 
 // Coming back to the tab: show progress made on other devices
 document.addEventListener("visibilitychange", async () => {
-  const onDashboard = () => dashboardScreen.classList.contains("active");
-  if (document.hidden || !onDashboard()) return;
-  if (await refreshStore() && onDashboard()) loadPuzzleSets();
+  const isActive = (screen) => screen.classList.contains("active");
+  const canRefresh = () => isActive(dashboardScreen) || isActive(personalStatScreen);
+  if (document.hidden || !canRefresh()) return;
+  if (!(await refreshStore())) return;
+  if (isActive(dashboardScreen)) loadPuzzleSets();
+  else if (isActive(personalStatScreen)) openStatistics();
 });
 
 document
-  .getElementById("createSetBtn")
-  .addEventListener("click", openPuzzleSetModal);
+  .getElementById("rushBtn")
+  .addEventListener("click", openRushPicker);
 
 document
   .getElementById("createPeckerSetBtn")
@@ -2995,4 +2514,8 @@ document
 
 document
   .getElementById("sign")
-  .addEventListener("click", renderPersonalStat);
+  .addEventListener("click", openStatistics);
+
+document
+  .getElementById("statisticsBtn")
+  .addEventListener("click", openStatistics);

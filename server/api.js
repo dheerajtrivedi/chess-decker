@@ -1,4 +1,4 @@
-// JSON API that keeps puzzle sets, attempts and the rating in Turso.
+// JSON API that keeps puzzle sets, attempts, Puzzle Rush runs and the rating in Turso.
 // It has no login check of its own: mount it behind one.
 
 import { createClient } from "@libsql/client";
@@ -20,6 +20,16 @@ const SCHEMA = [
     status TEXT NOT NULL,
     rating_change INTEGER,
     timestamp INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS rush_runs (
+    id TEXT PRIMARY KEY,
+    mode TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    mistakes INTEGER NOT NULL,
+    streak INTEGER NOT NULL,
+    hardest INTEGER,
+    seconds INTEGER NOT NULL,
+    timestamp INTEGER NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -44,6 +54,13 @@ const isAttempt = (value) =>
   typeof value.id === "string" &&
   value.puzzleId != null &&
   ["c", "w", "s"].includes(value.status);
+
+const isRushRun = (value) =>
+  isObject(value) &&
+  typeof value.id === "string" &&
+  ["3min", "5min", "survival"].includes(value.mode) &&
+  ["score", "mistakes", "streak", "seconds", "timestamp"].every((key) => Number.isInteger(value[key])) &&
+  (value.hardest === null || Number.isInteger(value.hardest));
 
 export function createApi({ TURSO_DATABASE_URL, TURSO_AUTH_TOKEN }) {
   if (!TURSO_DATABASE_URL || (!TURSO_AUTH_TOKEN && !TURSO_DATABASE_URL.startsWith("file:"))) {
@@ -71,19 +88,21 @@ export function createApi({ TURSO_DATABASE_URL, TURSO_AUTH_TOKEN }) {
 
   // Everything except the puzzles of each set, which are large and load on demand
   api.get("/data", async (req, res) => {
-    const [sets, attempts, rating] = await db.batch(
+    const [sets, attempts, rating, rushRuns] = await db.batch(
       [
         "SELECT data FROM puzzle_sets ORDER BY id",
         `SELECT puzzle_id AS puzzleId, rating, current_rating AS currentRating, status,
           rating_change AS ratingChange, timestamp
         FROM attempts ORDER BY timestamp, rowid`,
         "SELECT value FROM settings WHERE key = 'personalRating'",
+        "SELECT mode, score, mistakes, streak, hardest, seconds, timestamp FROM rush_runs ORDER BY timestamp",
       ],
       "read"
     );
     res.json({
       sets: sets.rows.map((row) => JSON.parse(row.data)),
       attempts: attempts.rows,
+      rushRuns: rushRuns.rows,
       rating: rating.rows.length ? Number(rating.rows[0].value) : null,
     });
   });
@@ -149,6 +168,27 @@ export function createApi({ TURSO_DATABASE_URL, TURSO_AUTH_TOKEN }) {
             ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
           args: [String(rating)],
         },
+      ],
+      "write"
+    );
+    res.sendStatus(204);
+  });
+
+  // A finished Puzzle Rush run with its attempts, which don't change the rating
+  api.post("/rush", async (req, res) => {
+    const { run, attempts } = req.body ?? {};
+    if (!isRushRun(run) || !Array.isArray(attempts) || !attempts.every(isAttempt)) {
+      return res.status(400).json({ error: "Invalid run" });
+    }
+    await db.batch(
+      [
+        {
+          sql: `INSERT OR IGNORE INTO rush_runs
+              (id, mode, score, mistakes, streak, hardest, seconds, timestamp)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [run.id, run.mode, run.score, run.mistakes, run.streak, run.hardest, run.seconds, run.timestamp],
+        },
+        { sql: INSERT_ATTEMPTS, args: [JSON.stringify(attempts)] },
       ],
       "write"
     );

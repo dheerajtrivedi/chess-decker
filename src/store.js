@@ -1,4 +1,4 @@
-// Puzzle sets, attempts and the rating. They live in Turso, behind /api; this
+// Puzzle sets, attempts, Puzzle Rush runs and the rating. They live in Turso, behind /api; this
 // keeps a copy in memory so the UI can read synchronously, and sends every
 // change to the server in order.
 
@@ -7,6 +7,7 @@ const MAX_RETRY_MS = 30_000;
 
 let sets = [];
 let attempts = [];
+let rushRuns = [];
 let rating = DEFAULT_RATING;
 const puzzlesBySet = new Map();
 
@@ -107,6 +108,7 @@ async function load() {
   return () => {
     sets = data.sets;
     attempts = data.attempts;
+    rushRuns = data.rushRuns;
     rating = data.rating ?? DEFAULT_RATING;
     puzzlesBySet.clear();
   };
@@ -194,6 +196,11 @@ export async function pickPuzzles(minRating, maxRating, count) {
   return (await request("GET", `/puzzles/random?${query}`)).json();
 }
 
+/** Returns the puzzles of a Puzzle Rush run, easiest first */
+export async function pickRushPuzzles() {
+  return (await request("GET", "/puzzles/rush")).json();
+}
+
 /** Returns a puzzle, or null if there is none with that id */
 export async function getPuzzleById(puzzleId) {
   try {
@@ -204,19 +211,49 @@ export async function getPuzzleById(puzzleId) {
   }
 }
 
+const themesByPuzzle = {};
+/** Returns the themes of puzzles as { puzzleId: [theme, ...] } */
+export async function getPuzzleThemes(puzzleIds) {
+  const missing = [...new Set(puzzleIds)].filter((id) => !(id in themesByPuzzle));
+  if (missing.length) {
+    const response = await request("POST", "/puzzles/themes", JSON.stringify({ ids: missing }));
+    const found = await response.json();
+    // Puzzles that are not in the database have no themes; don't ask for them again
+    for (const id of missing) themesByPuzzle[id] = found[id] ?? [];
+  }
+  return copy(themesByPuzzle);
+}
+
 // ---- Personal statistics ----
 
 export const getAttempts = () => copy(attempts);
 export const getRating = () => rating;
 
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
 /** Stores an attempt and the rating that follows from it */
 export function addAttempt(attempt, newRating) {
   attempts.push(attempt);
   rating = newRating;
-  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   enqueue({
     method: "POST",
     path: "/attempts",
-    body: JSON.stringify({ attempts: [{ ...attempt, id }], rating }),
+    body: JSON.stringify({ attempts: [{ ...attempt, id: newId() }], rating }),
+  });
+}
+
+export const getRushRuns = () => copy(rushRuns);
+
+/** Stores a finished Puzzle Rush run and its attempts. The rating stays as it is. */
+export function saveRush(run, runAttempts) {
+  rushRuns.push(run);
+  attempts.push(...runAttempts);
+  enqueue({
+    method: "POST",
+    path: "/rush",
+    body: JSON.stringify({
+      run: { ...run, id: newId() },
+      attempts: runAttempts.map((attempt) => ({ ...attempt, id: newId() })),
+    }),
   });
 }
