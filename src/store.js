@@ -174,6 +174,36 @@ export function removeSet(setId) {
   enqueue({ method: "DELETE", path: setPath(setId) });
 }
 
+// ---- Puzzle database ----
+
+let ratingCounts;
+/** Returns [rating, number of puzzles] pairs, ordered by rating */
+export function getRatingCounts() {
+  ratingCounts ??= request("GET", "/puzzles/ratings")
+    .then((response) => response.json())
+    .catch((error) => {
+      ratingCounts = undefined; // try again next time
+      throw error;
+    });
+  return ratingCounts;
+}
+
+/** Returns up to count random puzzles within a rating range */
+export async function pickPuzzles(minRating, maxRating, count) {
+  const query = new URLSearchParams({ min: minRating, max: maxRating, count });
+  return (await request("GET", `/puzzles/random?${query}`)).json();
+}
+
+/** Returns a puzzle, or null if there is none with that id */
+export async function getPuzzleById(puzzleId) {
+  try {
+    return await (await request("GET", `/puzzles/one?id=${encodeURIComponent(puzzleId)}`)).json();
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
+}
+
 // ---- Personal statistics ----
 
 export const getAttempts = () => copy(attempts);

@@ -3,6 +3,7 @@
 
 import { createClient } from "@libsql/client";
 import express from "express";
+import { createPuzzleApi } from "./puzzles.js";
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS puzzle_sets (
@@ -62,6 +63,7 @@ export function createApi({ TURSO_DATABASE_URL, TURSO_AUTH_TOKEN }) {
   const api = express();
   api.disable("x-powered-by");
   api.use(express.json({ limit: "10mb" }));
+  api.use("/puzzles", createPuzzleApi()); // needs no Turso, so comes before the schema check
   api.use(async (req, res, next) => {
     await ensureSchema();
     next();

@@ -11,15 +11,16 @@ import "./css/setstat.css";
 import "./css/personalStats.css";
 
 
-import initSqlJs from "sql.js";
 import {
   addAttempt,
   createSet,
   getAttempts,
   getPuzzles,
   getRating,
+  getRatingCounts,
   getSets,
   initStore,
+  pickPuzzles,
   refreshStore,
   removeSet,
   saveSet
@@ -382,7 +383,6 @@ let puzzles = [];
 let tookHint = 0;
 let currentSetId = "";
 let isLoadingSet = false;
-let db;
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -646,19 +646,36 @@ async function startPuzzleSet(setID) {
   return;
 }
 
-/** Loads lichess-puzzle.db into db */
-async function initPuzzleDB() {
-  // Passed in as bytes because the host serves .wasm with the wrong MIME type,
-  // which makes the browser's streaming compile fail
-  const wasmResponse = await fetch("/sql-wasm.wasm");
-  const SQL = await initSqlJs({
-      wasmBinary: await wasmResponse.arrayBuffer()
-  });
+/** Returns the rating counts, or null after telling the user they could not be loaded */
+async function loadRatingCounts() {
+  try {
+    return await getRatingCounts();
+  } catch (error) {
+    console.error(error);
+    alert("Couldn't load the puzzle database. Try again.");
+    return null;
+  }
+}
 
-  const response = await fetch("/lichess-puzzles.db");
-  const buffer = await response.arrayBuffer();
-
-  db = new SQL.Database(new Uint8Array(buffer));
+/** Fetches random puzzles for the open create-set modal, or null if there are none to use */
+async function pickPuzzlesForModal(minRating, maxRating, count) {
+  const button = document.getElementById("confirmCreate");
+  button.disabled = true;
+  try {
+    const picked = await pickPuzzles(
+        Math.min(minRating, maxRating),
+        Math.max(minRating, maxRating),
+        count
+    );
+    if (!button.isConnected) return null; // closed while loading
+    if (picked.length) return picked;
+    alert("No puzzles found");
+  } catch (error) {
+    console.error(error);
+    if (button.isConnected) alert("Couldn't load puzzles. Try again.");
+  }
+  button.disabled = false;
+  return null;
 }
 
 // UI RELATED FUNCTIONS:
@@ -680,15 +697,11 @@ async function activateScreen(screen) {
 /** Renders overlay modal to create Woodpecker Style Puzzle Set */
 async function openPeckerSetModal() {
 
-  const ratingInfo = db.exec(`
-  SELECT
-    MIN(Rating),
-    MAX(Rating)
-  FROM puzzles
-`)[0];
+  const ratingCounts = await loadRatingCounts();
+  if (!ratingCounts) return;
 
-  const minRating = Number(ratingInfo.values[0][0]);
-  const maxRating = Number(ratingInfo.values[0][1]);
+  const minRating = ratingCounts[0][0];
+  const maxRating = ratingCounts.at(-1)[0];
 
   document.getElementById("modalRoot").innerHTML = `
   <div class="modal-overlay">
@@ -821,16 +834,10 @@ async function openPeckerSetModal() {
           "ratingValue"
       ).textContent = `${min} – ${max}`;
 
-      const result = db.exec(`
-    SELECT COUNT(*)
-    FROM puzzles
-    WHERE Rating BETWEEN
-      ${min}
-      AND
-      ${max}
-  `);
-
-      const total = result[0].values[0][0];
+      const total = ratingCounts.reduce(
+          (sum, [rating, count]) => rating >= min && rating <= max ? sum + count : sum,
+          0
+      );
 
       document.getElementById(
               "foundCount"
@@ -874,15 +881,11 @@ async function openPeckerSetModal() {
 /** Renders overlay modal to create Normal Puzzle Set */
 async function openPuzzleSetModal() {
 
-  const ratingInfo = db.exec(`
-    SELECT
-      MIN(Rating),
-      MAX(Rating)
-    FROM puzzles
-  `)[0];
+  const ratingCounts = await loadRatingCounts();
+  if (!ratingCounts) return;
 
-  const minRating = Number(ratingInfo.values[0][0]);
-  const maxRating = Number(ratingInfo.values[0][1]);
+  const minRating = ratingCounts[0][0];
+  const maxRating = ratingCounts.at(-1)[0];
 
   document.getElementById("modalRoot").innerHTML = `
     <div class="modal-overlay">
@@ -1015,16 +1018,10 @@ async function openPuzzleSetModal() {
           "ratingValue"
       ).textContent = `${min} – ${max}`;
 
-      const result = db.exec(`
-      SELECT COUNT(*)
-      FROM puzzles
-      WHERE Rating BETWEEN
-        ${min}
-        AND
-        ${max}
-    `);
-
-      const total = result[0].values[0][0];
+      const total = ratingCounts.reduce(
+          (sum, [rating, count]) => rating >= min && rating <= max ? sum + count : sum,
+          0
+      );
 
       document.getElementById(
               "foundCount"
@@ -1085,34 +1082,8 @@ async function createPuzzleSet() {
   const maxRating =
       Number(document.getElementById("maxRating").value);
 
-  const result = db.exec(`
-    SELECT *
-    FROM puzzles
-    WHERE Rating BETWEEN
-      ${minRating}
-      AND
-      ${maxRating}
-    ORDER BY RANDOM()
-    LIMIT ${count}
-  `);
-
-  if (!result.length) {
-      alert("No puzzles found");
-      return;
-  }
-
-  const cols = result[0].columns;
-  const rows = result[0].values;
-
-  const puzzles = rows.map(row => {
-      const obj = {};
-
-      cols.forEach((col, i) => {
-          obj[col] = row[i];
-      });
-
-      return obj;
-  });
+  const puzzles = await pickPuzzlesForModal(minRating, maxRating, count);
+  if (!puzzles) return;
 
   puzzles.sort((a, b) => Number(a.Rating) - Number(b.Rating));
 
@@ -1177,34 +1148,8 @@ async function createPeckerSet() {
   const maxRating =
       Number(document.getElementById("pecker-maxRating").value);
 
-  const result = db.exec(`
-    SELECT *
-    FROM puzzles
-    WHERE Rating BETWEEN
-      ${minRating}
-      AND
-      ${maxRating}
-    ORDER BY RANDOM()
-    LIMIT ${count}
-  `);
-
-  if (!result.length) {
-      alert("No puzzles found");
-      return;
-  }
-
-  const cols = result[0].columns;
-  const rows = result[0].values;
-
-  const puzzles = rows.map(row => {
-      const obj = {};
-
-      cols.forEach((col, i) => {
-          obj[col] = row[i];
-      });
-
-      return obj;
-  });
+  const puzzles = await pickPuzzlesForModal(minRating, maxRating, count);
+  if (!puzzles) return;
 
   puzzles.sort((a, b) => Number(a.Rating) - Number(b.Rating));
 
@@ -2927,7 +2872,7 @@ function renderPersonalStat() {
 
 // STARTS HERE:
 
-await Promise.all([initPuzzleDB(), initStore()]);
+await initStore();
 
 board = new SimpleChessBoard({
   container: boardContainer,
@@ -2985,6 +2930,9 @@ board.on("move:end", async ({
 });
 
 await loadPuzzleSets();
+
+// Fetch early so the create-set modals open at once; they retry if this fails
+getRatingCounts().catch(console.error);
 
 // Coming back to the tab: show progress made on other devices
 document.addEventListener("visibilitychange", async () => {

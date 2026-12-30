@@ -6,7 +6,7 @@ import {
 import "./css/global.css";
 import "./css/puzzles.css";
 import "./css/one_puzzle.css";
-import initSqlJs from "sql.js";
+import { getPuzzleById } from "./store.js";
 
 const params = new URLSearchParams(window.location.search);
 const puzzleId = params.get("puzzleId");
@@ -419,50 +419,17 @@ const puzzleTitle = document.getElementById("puzzleTitle");
 
 
 
-let db;
-
-async function initPuzzleDB() {
-  // Passed in as bytes because the host serves .wasm with the wrong MIME type,
-  // which makes the browser's streaming compile fail
-  const wasmResponse = await fetch("/sql-wasm.wasm");
-  const SQL = await initSqlJs({
-      wasmBinary: await wasmResponse.arrayBuffer()
-  });
-
-  const response = await fetch("/lichess-puzzles.db");
-  const buffer = await response.arrayBuffer();
-
-  db = new SQL.Database(new Uint8Array(buffer));
+let loadedPuzzle;
+try {
+  loadedPuzzle = await getPuzzleById(puzzleId ?? "");
+} catch (error) {
+  messageBox.textContent = "Couldn't load the puzzle. Reload to try again.";
+  throw error;
 }
-
-export function getPuzzleById(puzzleId) {
-  const stmt = db.prepare(`
-  SELECT *
-  FROM puzzles
-  WHERE PuzzleId = ?
-`);
-
-  stmt.bind([puzzleId]);
-
-  if (!stmt.step()) {
-      stmt.free();
-      return null;
-  }
-  const puzzle = stmt.getAsObject();
-
-  stmt.free();
-
-  return puzzle;
+if (!loadedPuzzle) {
+  messageBox.textContent = "Puzzle not found.";
+  throw new Error(`No puzzle with id ${puzzleId}`);
 }
-
-
-
-await initPuzzleDB();
-
-console.log(db)
-
-
-const loadedPuzzle = (getPuzzleById(puzzleId));
 
 console.log(typeof puzzleId);
 

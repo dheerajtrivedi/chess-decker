@@ -42,7 +42,7 @@ The database contains hundreds of thousands of real tactical positions extracted
 - Defensive resources
 - Strategic combinations
 
-Puzzles are picked locally in your browser, which keeps set creation fast.
+The server picks puzzles from `server/lichess-puzzles.db`, so the browser never has to download the database.
 
 ---
 
