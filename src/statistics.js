@@ -279,7 +279,8 @@ function totalsCard(attempts, activeDays) {
     </section>`;
 }
 
-const activityLevel = (count) => (count ? Math.min(4, Math.floor(count / 10) + 1) : 0);
+// 1-33, 34-66, 67-99 and 100+ puzzles
+const activityLevel = (count) => (count ? Math.min(4, Math.floor((count * 3) / 100) + 1) : 0);
 
 function activityCard(perDay, activeDays, rangeDays, currentStreak) {
   // Weeks run Monday to Sunday; the last column is the current week
@@ -315,7 +316,7 @@ function activityCard(perDay, activeDays, rangeDays, currentStreak) {
       </div>
       <div class="stats-calendar-foot">
         <span id="statsDay">Point at a square to see that day</span>
-        <span class="stats-ramp">0 ${[0, 1, 2, 3, 4].map((level) => `<i class="level-${level}"></i>`).join("")} 30+ a day</span>
+        <span class="stats-ramp">0 ${[0, 1, 2, 3, 4].map((level) => `<i class="level-${level}"></i>`).join("")} 100+ a day</span>
       </div>
     </section>`;
 }
