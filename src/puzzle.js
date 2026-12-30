@@ -422,8 +422,11 @@ const puzzleTitle = document.getElementById("puzzleTitle");
 let db;
 
 async function initPuzzleDB() {
+  // Passed in as bytes because the host serves .wasm with the wrong MIME type,
+  // which makes the browser's streaming compile fail
+  const wasmResponse = await fetch("/sql-wasm.wasm");
   const SQL = await initSqlJs({
-      locateFile: () => "/sql-wasm.wasm"
+      wasmBinary: await wasmResponse.arrayBuffer()
   });
 
   const response = await fetch("/lichess-puzzles.db");
